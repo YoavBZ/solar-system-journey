@@ -61,9 +61,12 @@
 
   /* ---------- caption zone (the film's lower third) ---------- */
   #capzone{position:fixed;left:0;right:0;bottom:11vh;display:flex;justify-content:center;
+    flex-direction:column;align-items:center;gap:8px;
     pointer-events:none;z-index:15;padding:0 8vw}
   #cap{text-align:center;opacity:0;transition:opacity .45s ease;max-width:900px;
     text-shadow:0 2px 22px rgba(0,0,0,.85)}
+  #hint{text-align:center;font-size:14px;color:var(--gold);text-shadow:0 1px 5px black}
+  #hint:empty{display:none}
   #cap.show{opacity:1}
   #cap.k-title{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(27px,5vw,54px);
     letter-spacing:.01em;color:var(--ink)}
@@ -185,7 +188,8 @@
   /* ---------- splash ---------- */
   #splash{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 120%, #0a1120 0%, #04060a 55%);
     z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    text-align:center;padding:24px;transition:opacity 1s ease}
+    overflow-y:auto;justify-content:safe center;text-align:center;padding:24px;transition:opacity 1s ease}
+  #splash>*{flex-shrink:0}
   #splash.off{opacity:0;pointer-events:none}
   #splash .over{font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:var(--haze);margin-bottom:26px}
   #splash h1{font-family:'Fraunces',serif;font-weight:300;font-size:clamp(34px,6vw,68px);
@@ -300,6 +304,7 @@
 </head>
 <body>
 
+<main id="tour" inert>
 <canvas id="sky"></canvas>
 
 <div id="topbar">
@@ -307,9 +312,12 @@
   <div id="where"></div>
 </div>
 <div id="pinned"></div>
-<div id="dots" role="tablist" aria-label="Journey stops"></div>
+<div id="dots" role="navigation" aria-label="Journey stops"></div>
 
-<div id="capzone"><div id="cap" aria-live="polite"></div></div>
+<div id="capzone">
+  <div id="cap" aria-live="polite"></div>
+  <div id="hint" role="status"></div>
+</div>
 <div id="labels"></div>
 <div id="tip"></div>
 <button id="home" tabindex="-1"></button>
@@ -321,14 +329,14 @@
     <button class="rnd" id="btnPlay" title="Play / pause the tour (space)" aria-label="Play or pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 5h3.2v14H7.5zM13.3 5h3.2v14h-3.2z"/></svg></button>
     <button class="rnd" id="btnNext" title="Next stop (right arrow)" aria-label="Next stop"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.6 5H17v14h-2.4zM6.2 5.6v12.8L14.1 12z"/></svg></button>
     <button class="rnd" id="btnFacts" title="Did you know? (d)" aria-label="Did you know? Facts about this stop" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2l1.9 6.9 6.9 1.9-6.9 1.9-1.9 6.9-1.9-6.9L3.2 12l6.9-1.9z"/></svg></button>
-    <button class="rnd" id="btnSpeed" title="Travel speed (f)" aria-label="Travel speed">1×</button>
-    <button class="rnd" id="btnMusic" title="Gentle music (m)" aria-label="Toggle music"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.2V6.6l9-1.8v10.1a2.9 2.9 0 1 0 1.2 2.36V3.3L7.8 5.5v9.4A2.9 2.9 0 1 0 9 17.2z"/></svg></button>
+    <button class="rnd" id="btnSpeed" title="Travel speed (f)" aria-label="Travel speed 1×">1×</button>
+    <button class="rnd" id="btnMusic" title="Gentle music (m)" aria-label="Gentle music" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.2V6.6l9-1.8v10.1a2.9 2.9 0 1 0 1.2 2.36V3.3L7.8 5.5v9.4A2.9 2.9 0 1 0 9 17.2z"/></svg></button>
   </div>
 </div>
 <div id="hintkeys">← → travel · space pause · d did you know · f speed · drag the sky to look around</div>
 <div id="credit"></div>
 
-<aside id="facts" role="dialog" aria-modal="false" aria-labelledby="factsKick" tabindex="-1">
+<aside id="facts" inert role="dialog" aria-modal="false" aria-labelledby="factsKick" tabindex="-1">
   <button id="factsClose" aria-label="Close facts">×</button>
   <div id="factsKick">Did you know?</div>
   <div id="factsStop"></div>
@@ -343,6 +351,7 @@
 
 <div id="fader"><div id="faderNote"></div></div>
 
+</main>
 <div id="splash">
   <div class="over">An interactive documentary for young explorers</div>
   <h1>Journey Through the <em>Solar System</em></h1>
@@ -350,10 +359,12 @@
   <button id="begin">Begin the journey</button>
   <div id="musicRow"><input type="checkbox" id="musicChk" checked><label for="musicChk">Gentle instrumental music</label></div>
   <div class="keys">Sit back — the tour plays itself. Use ← → or the dots to travel. Drag the sky to look around. Press d for field notes.</div>
-  <div id="loadmsg"></div>
+  <div id="loadmsg" role="status"></div>
 </div>
 
 <script src="vendor/three.min.js"></script>
+<script src="texture-stream.js"></script>
+<script src="framing.js"></script>
 <script>
 (function(){
 'use strict';
@@ -371,9 +382,12 @@ window.addEventListener('error',function(e){__showErr((e.error&&e.error.stack)||
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;__showErr('Promise: '+((r&&(r.stack||r.message))||r),'');});
 (function(){var ce=console.error;console.error=function(){try{ce.apply(console,arguments);}catch(_){}
   try{__showErr(Array.prototype.map.call(arguments,function(a){return typeof a==='string'?a:(a&&a.message)||String(a);}).join(' ').slice(0,500),'console.error');}catch(_){}};})();
-if(!window.THREE){__showErr('three.js failed to load (vendor/three.min.js missing? serve the site from its folder)','VENDOR');return;}
-function fatal(msg){var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;display:grid;place-items:center;background:#04060a;color:#f0ede6;font-family:sans-serif;padding:30px;text-align:center;z-index:999';d.textContent=msg;document.body.appendChild(d);__showErr(msg,'fatal');}
-if(!window.THREE){ fatal('The 3D engine could not be loaded. Please check your connection and reload.'); return; }
+
+function fatal(msg){document.getElementById('splash').inert=true;var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;display:grid;place-items:center;background:#04060a;color:#f0ede6;font-family:sans-serif;padding:30px;text-align:center;z-index:999';d.textContent=msg;document.body.appendChild(d);__showErr(msg,'fatal');}
+if(!window.THREE||!window.withComparison||!window.createTextureStream){
+  fatal('The journey could not load. Please check your connection and reload.');
+  return;
+}
 
 /* ================================================================
    0 · SMALL HELPERS
@@ -407,7 +421,12 @@ function fbm(x,y,z,s,o){o=o||4;let a=.5,f=1,t=0;
    1 · TEXTURE PAINTERS (every world is painted live)
 ================================================================ */
 function texFrom(c,srgb){const t=new THREE.CanvasTexture(c);if(srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),16);return t;}
-function paint(w,h,fn,post){
+function paint(w,h,fn,post,limit=192){
+  // Paint lightweight stand-ins at boot, retaining the painter's original
+  // coordinate system for craters, spots and other fine details.
+  const scale=Math.min(1,limit/w);
+  const originalW=w, originalH=h;
+  w=Math.round(w*scale);h=Math.round(h*scale);
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const x=c.getContext('2d');const img=x.createImageData(w,h);const d=img.data;
   for(let j=0;j<h;j++){const v=j/h;
@@ -416,7 +435,9 @@ function paint(w,h,fn,post){
       const px=fn(u,v,cx,sy);const k=(j*w+i)*4;
       d[k]=px[0];d[k+1]=px[1];d[k+2]=px[2];d[k+3]=px.length>3?px[3]:255;
     }}
-  x.putImageData(img,0,0); if(post)post(x,w,h); return c;
+  x.putImageData(img,0,0);
+  if(post){x.scale(scale,scale);post(x,originalW,originalH);}
+  return c;
 }
 function palette(stops){const p=stops.map(s=>[s[0],hexRgb(s[1])]);
   return v=>{v=clamp01(v);let i=0;while(i<p.length-2&&v>p[i+1][0])i++;
@@ -450,13 +471,13 @@ function giantCanvas(stops,warp,turb,seed,post){
   },post);
 }
 /* --- generic rocky world --- */
-function rockyCanvas(colA,colB,seed,craterOpts,post){
+function rockyCanvas(colA,colB,seed,craterOpts,post,limit){
   const A=hexRgb(colA),B=hexRgb(colB);
   return paint(640,320,(u,v,cx,sy)=>{
     const n=fbm(cx*2.6,sy*2.6,v*4,seed,4);
     return mixC(A,B,n);
   },(x,w,h)=>{ if(craterOpts)craters(x,w,h,craterOpts[0],seed,craterOpts[1],craterOpts[2],craterOpts[3]);
-              if(post)post(x,w,h); });
+              if(post)post(x,w,h); },limit);
 }
 /* soft radial glow sprite */
 function glowTexture(inner,mid){
@@ -615,9 +636,7 @@ function buildBand(){
     mesh.userData={baseOp:.9,fadeK:.25,tw:null};
     window.__stars.add(mesh);
   }
-  loadTex('assets/textures/milkyway.webp',true).then(function(t){
-    mk(t||texFrom(paintBand()));
-  });
+  mapCallbacks.milkyway=t=>mk(t||texFrom(paintBand(512)));
 }
 function paintBand(W){
   W=W||1024;const H=W/2;
@@ -729,13 +748,14 @@ function buildTextures(step){
         x.fillStyle=g;x.beginPath();x.arc(w*.62,h*.42,w*.045,0,TAU);x.fill();
         x.fillStyle='rgba(60,32,20,.5)';x.beginPath();x.arc(w*.62,h*.42,w*.005,0,TAU);x.fill();
       }));
+    // Ceres keeps its procedural surface through the close-up.
     TEX.ceres=texFrom(rockyCanvas('#6e6960','#8e877b',51,[90,2,10,1],(x,w,h)=>{
         craters(x,w,h,1,52,16,17,1);
         for(let k=0;k<3;k++){const bx=w*.42+(k-1)*4, by=h*.47+(k%2)*3;
           const g=x.createRadialGradient(bx,by,0,bx,by,4);
           g.addColorStop(0,'rgba(255,255,250,.95)');g.addColorStop(1,'rgba(255,255,250,0)');
           x.fillStyle=g;x.beginPath();x.arc(bx,by,4,0,TAU);x.fill();}
-      }));
+      },512));
     TEX.triton=texFrom(paint(512,256,(u,v,cx,sy)=>{
         let c=mixC(hexRgb('#c7bdb4'),hexRgb('#e3dad0'),fbm(cx*3,sy*3,v*4,55,4));
         const dimple=(fbm(cx*9,sy*9,v*12,57,3)-.5)*.22;
@@ -799,7 +819,7 @@ function buildTextures(step){
     break;
 
   case 'earth':{
-    const w=1024,h=512;
+    const w=256,h=128;
     const cm=document.createElement('canvas');cm.width=w;cm.height=h;
     const cs=document.createElement('canvas');cs.width=w>>1;cs.height=h>>1;
     const mi=cm.getContext('2d').createImageData(w,h), md=mi.data;
@@ -829,7 +849,8 @@ function buildTextures(step){
     TEX.clouds=texFrom(paint(768,384,(u,v,cx,sy)=>{
       let a=sstep(.53,.74,fbm(cx*3,sy*3,v*4.2,33,5));
       a=Math.max(a,.6*sstep(.6,.8,fbm(cx*6,sy*6+2,v*9,36,4)));
-      return[255,255,255,Math.round(a*225)];
+      const density=Math.round(a*225);
+      return[density,density,density];
     }));
     TEX.venus=texFrom(paint(640,320,(u,v,cx,sy)=>{
       const sw=Math.sin((u*5-Math.abs(v-.5)*6)*Math.PI+fbm(cx*3,sy*3,v*4,101,3)*4)*.045;
@@ -1093,6 +1114,7 @@ addEventListener('resize',()=>{
   applyFraming();
   renderer.setSize(innerWidth,innerHeight);
   sizeStars();
+  requestFrame();
   if(cur>=0&&stops[cur]&&stops[cur].layout)stops[cur].layout(camera.aspect);
 });
 /* iOS reports stale dimensions at rotate time; re-run once settled */
@@ -1223,7 +1245,7 @@ function makeEarthMaterial(sun){
       ' vec3 R=reflect(-sunDir,N);',
       ' float glint=pow(clamp(dot(R,V),0.0,1.0),10.0)*sp*dayL;',
       ' col+=vec3(1.0,0.93,0.8)*glint*0.35;',
-      ' float nightSide=smoothstep(0.09,-0.16,ndl);',
+      ' float nightSide=1.0-smoothstep(-0.16,0.09,ndl);',
       ' col+=night*vec3(1.15,1.0,0.72)*2.1*nightSide;',
       ' float fres=pow(1.0-clamp(dot(N,V),0.0,1.0),3.0);',
       ' col+=vec3(0.16,0.35,0.75)*fres*(0.18+0.82*smoothstep(-0.05,0.45,ndl));',
@@ -1404,6 +1426,7 @@ function addStop(cfg){
   const g=new THREE.Group();g.visible=false;scene.add(g);
   const st=Object.assign({group:g,hover:[],labels:[],update:function(){},travelNote:true},cfg);
   st.camDur=st.camDur||st.dur;
+  if(st.comparison)st.path=withComparison(st.path,st.camDur,st.comparison,camera);
   if(st.captions&&isFinite(st.dur))
     st.slot=Math.max(3,Math.min(5,st.dur/st.captions.length));
   else st.slot=st.slot||4;
@@ -1456,6 +1479,7 @@ const BUILDERS=[
 
 /* ---- 1 · NEPTUNE ---- */
 ['Approaching Neptune…',()=>addStop({
+  comparison:{start:16,center:[1.6,.2,0],halfWidth:3.8,halfHeight:2.2,front:2,distance:11},
   name:'Neptune',dur:20,
   captions:[
     {t:'Neptune',k:'title'},
@@ -1490,6 +1514,7 @@ const BUILDERS=[
 
 /* ---- 2 · URANUS ---- */
 ['Tilting Uranus on its side…',()=>addStop({
+  comparison:{start:16,center:[-1.4,.8,0],halfWidth:4.3,halfHeight:5.3,front:2.8,distance:16},
   name:'Uranus',dur:20,
   captions:[
     {t:'Uranus',k:'title'},
@@ -1534,6 +1559,7 @@ const BUILDERS=[
 
 /* ---- 3 · SATURN ---- */
 ['Threading Saturn\u2019s rings…',()=>addStop({
+  comparison:{start:20,center:[-.7,0,0],halfWidth:6.1,halfHeight:2.4,front:3.6,distance:13},
   name:'Saturn',dur:26,
   captions:[
     {t:'Saturn',k:'title'},
@@ -1578,6 +1604,7 @@ const BUILDERS=[
 
 /* ---- 4 · JUPITER ---- */
 ['Stirring Jupiter\u2019s storms…',()=>addStop({
+  comparison:{start:20,center:[0,0,0],halfWidth:9.8,halfHeight:3,front:4.4,distance:17},
   name:'Jupiter',dur:26,
   captions:[
     {t:'Jupiter',k:'title'},
@@ -1681,7 +1708,19 @@ const BUILDERS=[
       name(r,'Asteroid',st);g.add(r);st.rocks.push(r);
     }
     const ce=name(spin(sphere(.55,TEX.ceres),.03),'Ceres',st);
-    ce.userData.o={th:-.052,rr:2,h:.8,sp:.00026,rs:0};
+    ce.userData.o={th:-.073,rr:2,h:.8,sp:.00026,rs:0};
+    // Sample the same ephemeris for camera and body. No phase is
+    // accumulated while reading, on approach, or across replays.
+    const initialAngle=ce.userData.o.th;
+    const ceresAngle=t=>initialAngle+ce.userData.o.sp*t;
+    const beltPath=st.path;
+    st.path=u=>{
+      const shot=beltPath(u),t=u*st.camDur;
+      const target=beltPos(ceresAngle(t),ce.userData.o.rr,ce.userData.o.h,[]);
+      shot.look=lerp3(shot.look,target,sstep(15,20,t));
+      shot.pos=lerp3(shot.pos,[-44,2.5,-.5],sstep(20,26,t));
+      return shot;
+    };
     g.add(ce);st.rocks.push(ce);
     /* named characters turn gravel into a place */
     const ve=name(rock(.5,0x9a917f,44),'Vesta',st);
@@ -1700,7 +1739,9 @@ const BUILDERS=[
     const vv=[0,0,0];
     st.update=function(dt,el){
       for(const r of st.rocks){
-        const o=r.userData.o;o.th+=o.sp*dt;
+        const o=r.userData.o;
+        if(r===ce)o.th=ceresAngle(el);
+        else o.th+=o.sp*dt;
         beltPos(o.th,o.rr,o.h,vv);
         r.position.set(vv[0],vv[1],vv[2]);
         r.rotation.x+=o.rs*dt;r.rotation.y+=o.rs*.7*dt;
@@ -1713,6 +1754,7 @@ const BUILDERS=[
 
 /* ---- 6 · MARS ---- */
 ['Dusting Mars…',()=>addStop({
+  comparison:{start:14.4,center:[1.3,0,0],halfWidth:3.1,halfHeight:1.6,front:1.8,distance:9},
   name:'Mars',dur:18,
   captions:[
     {t:'Mars',k:'title'},
@@ -1756,6 +1798,7 @@ const BUILDERS=[
 
 /* ---- 7 · EARTH & MOON ---- */
 ['Painting home…',()=>addStop({
+  comparison:{start:15,end:23.5,center:[5.5,.2,-2],halfWidth:7.1,halfHeight:1.8,front:3.5,distance:15},
   name:'Earth & the Moon',dur:32,capTimes:[0,3.5,7,15,23.5,27],
   captions:[
     {t:'Earth',k:'title'},
@@ -1802,7 +1845,7 @@ const BUILDERS=[
       new THREE.MeshBasicMaterial({color:0xffffff})),'The Space Station',st);
     g.add(iss);
     let issImg=null;
-    loadTex('assets/textures/iss.webp',true).then(function(t){
+    mapCallbacks.iss=function(t){
       if(!t)return;
       issImg=name(new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,
         depthWrite:false,color:0xdde4ec})),'The Space Station',st);
@@ -1810,7 +1853,7 @@ const BUILDERS=[
       issImg.position.copy(iss.position);
       g.add(issImg);
       iss.visible=false;
-    });
+    };
     const issG=sprite(glowTexture('rgba(255,255,255,.95)','rgba(220,235,255,.3)'),.09);
     g.add(issG);
     const ve2=name(sprite(glowTexture('rgba(255,250,235,1)','rgba(240,230,210,.3)'),.3),'Venus, the evening star',st);
@@ -1929,7 +1972,7 @@ const BUILDERS=[
       const sci=!!u.value;   /* science view: bare disc, no atmosphere glow */
       st.glow.visible=!sci;st.corona.visible=!sci;st.chromo.visible=!sci;
       if(st.wings)for(const w of st.wings)w.visible=!sci;
-      buildCtx(st);
+      hideTip();buildCtx(st);
     }}],
   path:makePath([{u:0,p:[0,.5,17.8],l:[0,0,0]},{u:1,p:[2.4,.9,14.2],l:[0,0,0]}]),
   build(g,s){
@@ -2199,6 +2242,7 @@ function lookClampT(){
   LOOK.tp=Math.max(-mp,Math.min(mp,LOOK.tp));
 }
 function lookRelease(vy,vp){
+  requestFrame();
   LOOK.drag=null;document.body.classList.remove('dragging');
   LOOK.vy=RM?0:Math.max(-LOOK_V_MAX,Math.min(LOOK_V_MAX,vy||0));
   LOOK.vp=RM?0:Math.max(-LOOK_V_MAX,Math.min(LOOK_V_MAX,vp||0));
@@ -2207,7 +2251,7 @@ function lookRelease(vy,vp){
   LOOK.relT=performance.now();
   LOOK.phase=(LOOK.dy||LOOK.dp||LOOK.vy||LOOK.vp)?2:0;
 }
-function lookHome(){if(LOOK.phase===2)LOOK.holdUntil=0;}   /* explicit action: ease home now */
+function lookHome(){if(LOOK.phase===2){LOOK.holdUntil=0;requestFrame();}}   /* explicit action: ease home now */
 /* touching the sky arrests any camera drift on contact — the finger
    owns the gaze from the first millisecond, even before it moves */
 function lookArrest(){
@@ -2271,26 +2315,45 @@ function composeLook(px,py,pz,lx,ly,lz){
 let factsOpen=false, factIdx=0, factsSeen=false;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function showCap(c){
+const hintEl=document.getElementById('hint');
+let captionTimer, hintTimer;
+function showHint(message, duration=0){
+  clearTimeout(hintTimer);
+  hintEl.textContent=message;
+  if(duration)hintTimer=setTimeout(()=>showHint(''),duration);
+}
+function clearCaption(){
+  clearTimeout(captionTimer);
   capEl.classList.remove('show');
-  setTimeout(function(){
+  capIdx=-1;
+  showHint('');
+}
+function showCap(c){
+  clearTimeout(captionTimer);
+  capEl.classList.remove('show');
+  captionTimer=setTimeout(function(){
     capEl.className='k-'+c.k;
     capEl.textContent=c.t;
     if(c.t)capEl.classList.add('show');
-  },430);
+  },RM?150:430);
 }
 function setPinned(txt){
   if(txt){pinnedEl.textContent=txt;pinnedEl.classList.add('on');}
   else pinnedEl.classList.remove('on');
 }
 function buildCtx(st){
+  if(!st?.ctx&&ctxEl.contains(document.activeElement))btnPlay.focus({preventScroll:true});
   ctxEl.innerHTML='';
   if(!st||!st.ctx)return;
   for(const b of st.ctx){
     const btn=document.createElement('button');
     btn.className='pill';
     btn.textContent=(typeof b.label==='function')?b.label():b.label;
-    btn.onclick=function(){b.run();};
+    btn.onclick=function(){
+      b.run();
+      if(!btn.isConnected&&ctxEl.firstChild)ctxEl.firstChild.focus({preventScroll:true});
+      requestFrame();
+    };
     ctxEl.appendChild(btn);
   }
 }
@@ -2316,43 +2379,43 @@ function updLabels(st){
     L.el.style.opacity=_v.z<1?1:0;
   }
 }
-/* WAY HOME — when the gaze carries the world off-frame, a cue slides
-   along the frame edge sitting on the world's TRUE bearing, recomputed
-   every frame so it keeps pointing right while you keep looking; the
-   cue is itself the way back (tap → return spring). Off-frame-ness is
-   closed-form: the authored target sits at screen center when dy=dp=0,
-   so the offsets against the half-FOVs tell all. */
-/* the world's apparent angular radius, from its own mesh: a giant is
-   only "lost" once its LIMB — not its center — has left the frame,
-   which is what keeps the cue honest on narrow phone screens */
+// Use the rendered camera, including its pitch clamp and reduced yaw near
+// the poles. A comparison shot or diagram returns to its authored center.
 const _ca=new THREE.Vector3();
-function cueAng(){
+function cueSubject(){
   const st=stops[cur];
-  if(st._cueO===undefined){
-    st._cueO=null;
-    for(const o of st.hover){
-      if(!o.isMesh||!o.geometry)continue;
-      if(o.userData.name===STOP_NAMES[cur]){st._cueO=o;break;}
-      if(!st._cueO&&STOP_NAMES[cur].indexOf(o.userData.name)>=0)st._cueO=o;
-    }
-    if(st._cueO&&!st._cueO.geometry.boundingSphere)st._cueO.geometry.computeBoundingSphere();
+  if(!st)return null;
+  if(st.comparison&&stopClock>=st.comparison.start&&
+     (!st.comparison.end||stopClock<st.comparison.end))return null;
+  if(cur===7)return st.hover[stopClock>=23.5?1:0];
+  if(cur===5&&stopClock>=20)return st.hover.find(o=>o.userData.name==='Ceres');
+  if(cur===13)return st.hover[0];
+  return st.hover.find(o=>o.userData.name===st.name);
+}
+function cueAng(subject=cueSubject()){
+  if(!subject){
+    _ca.fromArray(lastLook);
+    return 0;
   }
-  const o=st._cueO;
-  if(!o||!o.geometry.boundingSphere)return 0;
-  o.getWorldPosition(_ca);
-  const d=camera.position.distanceTo(_ca);
-  const r=o.geometry.boundingSphere.radius*o.matrixWorld.getMaxScaleOnAxis();
-  return r<d?Math.asin(r/d):1.5;
+  subject.getWorldPosition(_ca);
+  if(!subject.geometry.boundingSphere)subject.geometry.computeBoundingSphere();
+  const radius=subject.geometry.boundingSphere.radius*subject.matrixWorld.getMaxScaleOnAxis();
+  return Math.asin(Math.min(1,radius/camera.position.distanceTo(_ca)));
 }
 function updHomeCue(){
   const on=homeEl.classList.contains('on');
-  if(TR||trans||cur<0||LOOK.phase===3){if(on)homeEl.classList.remove('on');return;}
+  if(TR||trans||cur<0||!LOOK.phase||LOOK.phase===3){
+    if(on)homeEl.classList.remove('on');
+    return;
+  }
   const vH=rad(camera.fov)/2, hH=Math.atan(Math.tan(vH)*camera.aspect);
-  const vx=-LOOK.dy/hH, vy=LOOK.dp/vH;   /* toward the world, in half-frame units */
-  const a=cueAng();
-  const m=Math.max((Math.abs(LOOK.dy)-a)/hH,(Math.abs(LOOK.dp)-a)/vH);
-  if(m<(on?.95:1.18)){if(on)homeEl.classList.remove('on');return;}   /* hysteresis — no flicker */
-  const nm=STOP_NAMES[cur],left=vx<0;
+  const subject=cueSubject(),a=cueAng(subject);
+  _ca.applyMatrix4(camera.matrixWorldInverse);
+  const vx=Math.atan2(_ca.x,-_ca.z)/hH,vy=-Math.atan2(_ca.y,-_ca.z)/vH;
+  const edge=Math.max(Math.abs(vx)-a/hH,Math.abs(vy)-a/vH);
+  if(edge<(on?.98:1.05)){if(on)homeEl.classList.remove('on');return;}
+  const m=Math.max(Math.abs(vx),Math.abs(vy));
+  const nm=subject?subject.userData.name:STOP_NAMES[cur],left=vx<0;
   if(homeEl.dataset.k!==nm+left){homeEl.dataset.k=nm+left;
     homeEl.innerHTML=left?'<b>\u25b8</b><span>'+nm+'</span>':'<span>'+nm+'</span><b>\u25b8</b>';
     homeEl.setAttribute('aria-label','Bring '+nm+' back into view');
@@ -2377,7 +2440,7 @@ const WPTS=[];while(WPTS.length<8){const d=document.createElement('div');d.class
 const _wp3=new THREE.Vector3();
 function updWonderPts(){
   let n=0;
-  if(!TR&&!trans&&cur>=0&&(LOOK.drag||performance.now()-LOOK.relT<2000)){
+  if(!TR&&!trans&&cur>=0&&(LOOK.drag||(LOOK.relT&&performance.now()-LOOK.relT<2000))){
     const vH=rad(camera.fov)/2,hH=Math.atan(Math.tan(vH)*camera.aspect);
     const W=innerWidth,H=innerHeight,bt=64,bb=Math.max(H*.18,150);
     const rcx=W/2,rcy=(bt+H-bb)/2,rhw=W/2-14,rhh=(H-bb-bt)/2;
@@ -2387,7 +2450,7 @@ function updWonderPts(){
       const nmO=o.userData.name;
       /* one representative per name; the world itself is the home cue's
          job; and a family member already on screen needs no pointer */
-      if(!nmO||nmO===STOP_NAMES[cur]||seen.has(nmO)||!o.visible)continue;
+      if(!nmO||nmO===STOP_NAMES[cur]||seen.has(nmO)||!selectable(o))continue;
       seen.add(nmO);
       o.getWorldPosition(_wp3).applyMatrix4(camera.matrixWorldInverse);
       const sx=Math.atan2(_wp3.x,-_wp3.z)/hH,
@@ -2410,7 +2473,11 @@ function whereUpdate(){
 }
 function dotsUpdate(){
   const ds=dotsEl.children;
-  for(let i=0;i<ds.length;i++)ds[i].classList.toggle('cur',i===cur);
+  for(let i=0;i<ds.length;i++){
+    ds[i].classList.toggle('cur',i===cur);
+    if(i===cur)ds[i].setAttribute('aria-current','step');
+    else ds[i].removeAttribute('aria-current');
+  }
 }
 function hideTip(){tipEl.classList.remove('on');clearTimeout(tipT);}
 function activate(i){
@@ -2424,14 +2491,16 @@ function activate(i){
   closeFacts(false);syncFactsBtn(st);
   audio.setStop(i,1.2);
   st.group.visible=true;
+  queueMaps(i);
   if(st.layout)st.layout(camera.aspect);
-  stopClock=0;capIdx=-1;
-  capEl.classList.remove('show');
+  stopClock=0;clearCaption();
+  requestFrame();syncWake();
   if(st.onActivate)st.onActivate();
   buildCtx(st);buildLabels(st);
   dotsUpdate();whereUpdate();
 }
 function transitTo(j){
+  queueMaps(j);
   const stT=stops[j];
   const e=stT.path(0);
   const A=stT.anchor;
@@ -2448,7 +2517,10 @@ function transitTo(j){
   const N=nrm3([b1[0]-b0[0],b1[1]-b0[1],b1[2]-b0[2]]);
   const D=Math.hypot(entryP[0]-p0[0],entryP[1]-p0[1],entryP[2]-p0[2]);
   const K=Math.max(4,Math.min(6,D*.04));
-  const P1=[p0[0]+E[0]*K,p0[1]+E[1]*K+2.5,p0[2]+E[2]*K];
+  // The Saturn comparison finishes head-on. Rise above the rings
+  // before turning toward Jupiter.
+  const climb=cur===3?6:2.5;
+  const P1=[p0[0]+E[0]*K,p0[1]+E[1]*K+climb,p0[2]+E[2]*K];
   const P2=[entryP[0]-N[0]*K,entryP[1]-N[1]*K,entryP[2]-N[2]*K];
   const dA=Math.hypot(P1[0]-p0[0],P1[1]-p0[1],P1[2]-p0[2]);
   const dB=Math.hypot(P2[0]-P1[0],P2[1]-P1[1],P2[2]-P1[2]);
@@ -2505,7 +2577,7 @@ function transitTo(j){
   if((cur===2&&j===3)||(cur===3&&j===2))cometArm();
   closeFacts(false);
   lookHome();          /* not dragging? gaze drifts home in flight — arrivals stay authored */
-  capEl.classList.remove('show');capIdx=-1;hideTip();
+  clearCaption();hideTip();
 }
 /* ---- a passing comet, seen on the flight between Uranus and Saturn ---- */
 const COMET={g:null,on:false,p0:null,p1:null};
@@ -2662,27 +2734,51 @@ function finishTransit(){
   dotsUpdate();whereUpdate();
 }
 function gotoStop(i,instant){
-  if(TR||trans||i<0||i>=stops.length)return;
-  if(i===cur&&!instant)return;
+  // Left on the very first leg returns to Deep Space.
+  if(TR&&!playing&&cur===0&&i===-1)i=0;
+  if(trans||i<0||i>=stops.length||!started)return;
+  if(TR){
+    if(playing)return;
+    // A paused flight cannot finish by itself. A jump may even return
+    // to the departure stop (cur), so handle it before the no-op guard.
+    cometHide();
+    audio.stopWhoosh();
+    TR=null;
+  }else if(i===cur&&!instant)return;
+  clearCaption();
   /* flown transits only advance while playing — route paused travel
      through the fader so nobody strands mid-flight */
   if(!instant&&playing&&i===cur+1&&i<=10&&cur>=0){transitTo(i);return;}
+  queueMaps(i);
   trans=true;
   faderNote.textContent='';
   fader.classList.add('on');
   setTimeout(function(){
     activate(i);
-    setTimeout(function(){fader.classList.remove('on');trans=false;},380);
-  },instant?60:800);
+    setTimeout(function(){fader.classList.remove('on');trans=false;requestFrame();},RM?150:380);
+  },instant?60:RM?160:800);
 }
 
 /* hover tooltips (mouse only; touch names worlds on tap below) */
 const ray=new THREE.Raycaster();const ndc=new THREE.Vector2();
+function selectable(o){
+  for(let node=o;node;node=node.parent){
+    if(!node.visible)return false;
+    if(node.material&&(!node.material.visible||node.material.opacity<=0))return false;
+  }
+  return true;
+}
+function hitAt(x,y){
+  ndc.x=(x/innerWidth)*2-1;ndc.y=-(y/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  return ray.intersectObjects(stops[cur].hover.filter(selectable),false)[0];
+}
 /* the deep sky is nameable too: nearest wonder within r px of the pointer */
 function wonderAt(x,y,r){
   if(!window.__skyWonders)return null;
   let best=null,bd=r;
   for(const w of window.__skyWonders){
+    if(!selectable(w.o))continue;
     w.o.getWorldPosition(_v);_v.project(camera);
     if(_v.z>=1)continue;
     const d=Math.hypot((_v.x*.5+.5)*innerWidth-x,(-_v.y*.5+.5)*innerHeight-y);
@@ -2694,9 +2790,7 @@ addEventListener('pointermove',function(e){
   if(e.pointerType&&e.pointerType!=='mouse')return;
   if(LOOK.drag)return hideTip();          /* no tooltip churn mid-drag */
   if(cur<0||trans||TR)return;
-  ndc.x=(e.clientX/innerWidth)*2-1;ndc.y=-(e.clientY/innerHeight)*2+1;
-  ray.setFromCamera(ndc,camera);
-  const hit=ray.intersectObjects(stops[cur].hover,false)[0];
+  const hit=hitAt(e.clientX,e.clientY);
   if(hit){
     tipEl.textContent=hit.object.userData.name;
     tipEl.classList.remove('touch');
@@ -2719,13 +2813,12 @@ addEventListener('pointermove',function(e){
 const skyEl=document.getElementById('sky');
 let sw=null,tipT=0;
 function tapHit(x,y){
-  ndc.x=(x/innerWidth)*2-1;ndc.y=-(y/innerHeight)*2+1;
-  ray.setFromCamera(ndc,camera);
-  const hit=ray.intersectObjects(stops[cur].hover,false)[0];
+  const hit=hitAt(x,y);
   if(hit)return hit.object;
   /* fat-finger assist: accept the nearest world within 44 px */
   let best=null,bd=44;
   for(const o of stops[cur].hover){
+    if(!selectable(o))continue;
     o.getWorldPosition(_v);_v.project(camera);
     if(_v.z>=1)continue;
     const d=Math.hypot((_v.x*.5+.5)*innerWidth-x,(-_v.y*.5+.5)*innerHeight-y);
@@ -2796,6 +2889,7 @@ addEventListener('pointermove',function(e){
   while(sw.hist.length>1&&now2-sw.hist[0].t>160)sw.hist.shift();
 });
 function beginLook(e,now2){
+  requestFrame();
   sw.mode='look';
   hideTip();
   LOOK.ty=LOOK.dy;LOOK.tp=LOOK.dp;   /* catch the gaze where it is — no snap to a stale target */
@@ -2807,10 +2901,11 @@ function endLookDrag(g,e){
   if(!LOOK.drag)return;
   let vy=0,vp=0;
   const h=g&&g.hist;
-  if(e&&h&&h.length>=2){
+  const released=performance.now();
+  if(e&&h&&h.length>=2&&released-h[h.length-1].t<100){
     let a=h[0];const b=h[h.length-1];
     for(let q=h.length-2;q>=0;q--)if(b.t-h[q].t>=80){a=h[q];break;}
-    const dt2=(b.t-a.t)/1000;
+    const dt2=(released-a.t)/1000;
     if(dt2>.02){const k=rad(camera.fov)/innerHeight;
       vy=-(b.x-a.x)*k/dt2;vp=(b.y-a.y)*k/dt2;}
   }
@@ -2849,7 +2944,7 @@ addEventListener('pointerup',function(e){
     const el=performance.now()-g.t0;
     if(!g.mouse&&!LOOK.taught&&ax>=100&&ax/el>=.6&&ax>=2*ay){
       LOOK.taught=true;
-      showCap({t:'to travel: tap ◂ ▸ below, or swipe with two fingers',k:'note'});
+      showHint('To travel, tap ◂ ▸ below or swipe with two fingers.',4000);
     }
     return;
   }
@@ -2891,8 +2986,14 @@ function ratchet(dt){
     }
   }else __badT=0;
 }
-function tick(now){
+let framePending=false;
+function requestFrame(){
+  if(!started||framePending||document.hidden)return;
+  framePending=true;
   requestAnimationFrame(tick);
+}
+function tick(now){
+  framePending=false;
   const dt=Math.min((now-last)/1000,.05);last=now;
   ratchet(dt);
   /* jdt: journey time — scaled by the speed control; dt stays real
@@ -2902,6 +3003,11 @@ function tick(now){
   updateLook(dt);              /* real dt: look feel ignores the speed control */
   meteorTick(now,dt);wonderTick(now);
   if(playing)GT+=jdt;
+  if(!TR&&playing&&!trans&&!factsOpen&&!LOOK.drag){
+    stopClock+=jdt;
+    const st=stops[cur];
+    if(cur===stops.length-1&&stopClock>=st.camDur&&stopClock-jdt<st.camDur)syncWake();
+  }
   /* every visible scene keeps living. The stop being flown TOWARD runs
      on negative time converging to zero at touchdown, so its clock
      hands off seamlessly to the fresh stopClock — no moon teleports
@@ -2954,9 +3060,6 @@ function tick(now){
     if(TR.t>=TR.dur)finishTransit();
   }else{
     const st=stops[cur];
-    /* field notes — and a finger on the sky — hold the itinerary clock;
-       the world keeps living */
-    if(playing&&!trans&&!factsOpen&&!LOOK.drag)stopClock+=jdt;
     const u=st.camDur?Math.min(stopClock/st.camDur,1):0;
     const c=st.path(u);
     let cpx=c.pos[0],cpy=c.pos[1],cpz=c.pos[2];
@@ -2972,18 +3075,18 @@ function tick(now){
     camera.position.set(cpx+A[0],cpy+A[1],cpz+A[2]);
     lastLook=[c.look[0]+A[0],c.look[1]+A[1],c.look[2]+A[2]];
     composeLook(cpx+A[0],cpy+A[1],cpz+A[2],lastLook[0],lastLook[1],lastLook[2]);
-    if(st.captions){
+    if(st.captions&&!trans){
       let idx;
       if(st.capTimes){idx=0;
         for(let q=0;q<st.capTimes.length;q++)if(stopClock>=st.capTimes[q])idx=q;
         idx=Math.min(idx,st.captions.length-1);
       }else idx=Math.min(Math.floor(stopClock/st.slot),st.captions.length-1);
       if(idx!==capIdx){capIdx=idx;
-        let cp=st.captions[idx];
+        const cp=st.captions[idx];
         /* one quiet lesson, once per session, at Uranus — skipped for
            anyone who has already looked around, and on pointerless TVs */
         if(st.name==='Uranus'&&idx===1&&!LOOK.used&&!LOOK.nudged&&!NOPOINTER){
-          LOOK.nudged=true;cp={t:'psst — you can look around. drag the sky: a golden galaxy hides off to your right',k:'note'};
+          LOOK.nudged=true;showHint('Drag the sky to find a golden galaxy to your right.',4000);
         }
         showCap(cp);}
     }
@@ -2991,6 +3094,7 @@ function tick(now){
       gotoStop(cur+1);
     updLabels(st);
   }
+  camera.updateMatrixWorld();
   updHomeCue();updWonderPts();
   /* only the stops of the moment are staged: both ends of the leg in
      flight, the current scene alone at rest — a free look must find
@@ -3042,9 +3146,16 @@ function tick(now){
   const gs=window.__globalSun;
   if(gs){const vis=(cur>=0&&cur<10);gs.visible=vis;gs.userData.core.visible=vis;
     if(vis){const dS=camera.position.distanceTo(gs.position);
-      const fS=Math.max(0,Math.min(1,(dS-170)/430));
+      // Keep the background Sun out of the Earth–Moon size comparison.
+      const comparison=cur===7?stops[7].comparison:null;
+      const hide=comparison?sstep(comparison.start-5,comparison.start,stopClock)*
+        (1-sstep(comparison.end-3.5,comparison.end,stopClock)):0;
+      const fS=(1-hide)*clamp01((dS-170)/430);
       gs.material.opacity=fS;gs.userData.core.material.opacity=Math.min(1,fS*1.25);}}
   renderer.render(scene,camera);
+  // A paused, settled view only needs redraws on input or map changes.
+  if(playing||LOOK.drag||LOOK.phase===3||METEOR.on||
+      Math.abs(LOOK.vy)+Math.abs(LOOK.vp)>.001||(LOOK.relT&&now-LOOK.relT<2050))requestFrame();
 }
 
 /* ================================================================
@@ -3069,219 +3180,92 @@ function applyBumps(){
     for(const m of mats){m.bumpMap=TEX[k];m.bumpScale=BUMPY[k];m.needsUpdate=true;}
   }
 }
-const HD=[];
-const texLoader=new THREE.TextureLoader();texLoader.setCrossOrigin('anonymous');
-function fitTex(t,cap){
-  const img=t.image;
-  if(!img||!img.width||img.width<=cap)return t;
-  const w=cap,h=Math.round(img.height*cap/img.width);
-  const c=document.createElement('canvas');c.width=w;c.height=h;
-  c.getContext('2d').drawImage(img,0,0,w,h);
-  const nt=new THREE.CanvasTexture(c);
-  nt.flipY=t.flipY;                  /* keep the source's flip mode (bitmaps are pre-flipped) */
-  nt.encoding=t.encoding;nt.anisotropy=t.anisotropy;
-  return nt;
+const mapCallbacks={};
+const planets=['mercury','venus','earth','mars','jupiter','saturn','ringSat','ringPat','uranus','neptune'];
+const mapsByStop=[
+  ['milkyway'], ['neptune'], ['uranus','moon','mercury'], ['saturn','ringSat','ringPat','moon'],
+  ['jupiter'], [], ['mars','marsBump'], ['earth','night','clouds','moon','moonBump','iss'],
+  ['venus'], ['mercury','mercuryBump'], ['sun','mercury'], planets, ['sun',...planets],
+  ['earth','night','clouds','moon','moonBump']
+];
+const prioritizeMaps=createTextureStream(renderer,installMap);
+function queueMaps(i){
+  prioritizeMaps([...mapsByStop[i], 'milkyway', ...(mapsByStop[i+1]||[])]);
 }
-function loadTex(url,srgb,cap){
-  function fin(t){
-    t.encoding=srgb?THREE.sRGBEncoding:THREE.LinearEncoding;
-    t.anisotropy=renderer.capabilities.getMaxAnisotropy();
-    return fitTex(t,cap||Math.min(4096,renderer.capabilities.maxTextureSize));
-  }
-  function legacy(){
-    return new Promise(function(res){
-      texLoader.load(url,function(t){res(fin(t));},undefined,function(){res(null);});
-    });
-  }
-  var __IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(window.createImageBitmap&&window.fetch&&!__IOS){
-    return fetch(url).then(function(r){return r.blob();})
-      .then(function(b){return createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none'});})
-      .then(function(bm){const t=new THREE.Texture(bm);t.flipY=false;t.needsUpdate=true;return fin(t);})
-      .catch(function(){return legacy();});
-  }
-  return legacy();
+
+// The bundled Jupiter map has its Great Red Spot at (94, 49) in
+// 256 x 128 UV coordinates. Apply the old contrast and local color
+// adjustment in the fragment shader instead of scanning 8M pixels on load.
+function enhanceJupiter(shader){
+  const map=THREE.ShaderChunk.map_fragment.replace('texelColor = mapTexelToLinear',`
+    vec3 rgb=texelColor.rgb;
+    float gray=dot(rgb,vec3(1.0/3.0));
+    rgb=gray+(rgb-gray)*vec3(1.08,1.05,1.04);
+    vec2 offset=(vUv-vec2(94.0/256.0,49.0/128.0))/vec2(.05,.06);
+    float spot=max(0.0,1.0-dot(offset,offset));
+    texelColor.rgb=clamp((rgb-128.0/255.0)*1.02+
+      (vec3(129.,128.,127.)+spot*vec3(14.,-3.,6.))/255.0,0.,1.);
+    texelColor = mapTexelToLinear`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',map);
 }
-/* find and emphasize the Great Red Spot, enrich the cloud bands */
-function enhanceJupiter(tex){
-  try{
-    const img=tex.image,w=img.width,h=img.height;
-    const c=document.createElement('canvas');c.width=w;c.height=h;
-    const x=c.getContext('2d');x.drawImage(img,0,0);
-    /* locate the reddest oval via box-averaged redness on a small copy */
-    const sc=document.createElement('canvas');sc.width=256;sc.height=128;
-    sc.getContext('2d').drawImage(img,0,0,256,128);
-    const sd=sc.getContext('2d').getImageData(0,0,256,128).data;
-    /* redness minus its row's mean: a localized red oval (the Spot)
-       outranks the uniformly red belts that share its latitudes */
-    const red=new Float32Array(256*128),rowM=new Float32Array(128);
-    for(let y=0;y<128;y++){let s=0;
-      for(let xx=0;xx<256;xx++){const k=(y*256+xx)*4;
-        const r=sd[k]-Math.max(sd[k+1],sd[k+2]);red[y*256+xx]=r;s+=r;}
-      rowM[y]=s/256;
-    }
-    let best=-1e9,bu=.3,bv=.62;
-    for(let y=8;y<120;y++)for(let xx=0;xx<256;xx++){
-      let tot=0;
-      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-        const yy=Math.min(127,Math.max(0,y+dy));
-        tot+=red[yy*256+((xx+dx+256)%256)]-rowM[yy];
-      }
-      if(tot>best){best=tot;bu=xx/256;bv=y/128;}
-    }
-    const bx=bu*w,by=bv*h,rx=w*.05,ry=h*.06;
-    const id=x.getImageData(0,0,w,h),d=id.data;
-    for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){
-      const k=(y*w+xx)*4;
-      let r=d[k],g=d[k+1],b=d[k+2];
-      const gray=(r+g+b)/3;
-      r=gray+(r-gray)*1.08;g=gray+(g-gray)*1.05;b=gray+(b-gray)*1.04;
-      r=(r-128)*1.02+129;g=(g-128)*1.02+128;b=(b-128)*1.02+127;
-      let dx2=Math.abs(xx-bx);dx2=Math.min(dx2,w-dx2);
-      const e=1-Math.min(1,(dx2*dx2)/(rx*rx)+((y-by)*(y-by))/(ry*ry));
-      if(e>0){r+=e*14;g-=e*3;b-=e*6;}
-      d[k]=r<0?0:r>255?255:r;d[k+1]=g<0?0:g>255?255:g;d[k+2]=b<0?0:b>255?255:b;
-    }
-    x.putImageData(id,0,0);
-    const t=new THREE.CanvasTexture(c);
-    /* the source may be a pre-flipped ImageBitmap (flipY=false): the canvas
-       copy inherits that content, so it must inherit the flip mode too —
-       otherwise Jupiter renders upside-down and the Spot moves north */
-    t.flipY=tex.flipY;
-    t.encoding=THREE.sRGBEncoding;
-    t.anisotropy=renderer.capabilities.getMaxAnisotropy();
-    return{tex:t,u:bu};
-  }catch(e){return{tex:tex,u:.3};}
-}
-function jupiterMeshes(){
-  const list=[],mats=MATS['jupiter']||[];
-  scene.traverse(function(o){if(o.isMesh&&mats.indexOf(o.material)>=0)list.push(o);});
-  return list;
-}
-/* rotate every Jupiter so the Great Red Spot faces the camera —
-   updates the spinner base too, so the facing survives the stop clock */
 function faceGRS(u){
-  const rot=(0.25-u)*TAU;
-  for(const m of jupiterMeshes()){
-    m.rotation.y=rot;
-    for(const s of spinners)if(s.m===m){s.base=rot;break;}
-  }
-}
-let hdCount=0;
-function creditOn(){
-  if(hdCount!==1)return;
-  const c=document.getElementById('credit');
-  c.textContent='Planet maps: Solar System Scope (CC BY 4.0) · NASA-derived';
-  c.classList.add('on');
-}
-async function upgradeHD(){
-  for(const spec of HD){
-    const key=spec[0],opts=spec[2];
-    const urls=Array.isArray(spec[1])?spec[1]:[spec[1]];
-    let t=null;
-    for(const uu of urls){t=await loadTex(uu,true,opts.cap);if(t)break;}
-    if(!t)continue;
-    if(opts.grs){const eh=enhanceJupiter(t);t=eh.tex;faceGRS(eh.u);}
-    TEX[key]=t;hdCount++;creditOn();
-    const mats=MATS[key]||[];
-    for(const m of mats){
-      m.map=t;
-      if(opts.alphaSelf)m.alphaMap=t;
-      if(opts.op!==undefined)m.opacity=opts.op;
-      if(!opts.bump&&!opts.normal)m.bumpMap=null;
-      m.needsUpdate=true;
-    }
-    if(opts.bump){const b=await loadTex(opts.bump,false);
-      if(b)for(const m of mats){m.bumpMap=b;m.bumpScale=opts.bs||.04;m.needsUpdate=true;}}
-    if(opts.normal){const n=await loadTex(opts.normal,false);
-      if(n)for(const m of mats){m.normalMap=n;if(m.normalScale)m.normalScale.set(.8,.8);m.needsUpdate=true;}}
-    if(opts.spec){const s=await loadTex(opts.spec,false);
-      if(s)for(const m of mats){m.specularMap=s;m.needsUpdate=true;}}
-    if(opts.lights){const l=await loadTex(opts.lights,true);
-      if(l)for(const m of mats){m.emissiveMap=l;m.emissive=new THREE.Color(0xd9b98a);
-        m.emissiveIntensity=.55;m.needsUpdate=true;}}
-    if(opts.alpha){const a=await loadTex(opts.alpha,false);
-      if(a)for(const m of mats){m.alphaMap=a;m.transparent=true;m.needsUpdate=true;}}
+  for(const s of spinners){
+    if(!MATS.jupiter.includes(s.m.material))continue;
+    s.base=(.25-u)*TAU;
+    s.m.rotation.y=s.base;
   }
 }
 
-/* ================================================================
-   4.6 \u00b7 EMBEDDED IMAGERY \u2014 ships inside this file, works offline
-================================================================ */
-const EMB={
-  jupiter:'assets/textures/jupiter.webp',
-  earth:'assets/textures/earth.webp',
-  night:'assets/textures/night.webp',
-  clouds:'assets/textures/clouds.webp',
-  venus:'assets/textures/venus.webp',
-  sun:'assets/textures/sun.webp',
-  mars:'assets/textures/mars.webp',
-  marsBump:'assets/textures/marsBump.webp',
-  moon:'assets/textures/moon.webp',
-  moonBump:'assets/textures/moonBump.webp',
-  mercury:'assets/textures/mercury.webp',
-  mercuryBump:'assets/textures/mercuryBump.webp',
-  saturn:'assets/textures/saturn.webp',
-  ringSat:'assets/textures/ringSat.webp',
-  ringPat:'assets/textures/ringPat.webp',
-  uranus:'assets/textures/uranus.webp',
-  neptune:'assets/textures/neptune.webp'
-};
-async function applyEmbedded(){
-  function mats(key){return MATS[key]||[];}
-  async function swap(key,uri){
-    const t=await loadTex(uri,true);
-    if(!t)return null;
+function installMap(key,t){
+  if(mapCallbacks[key]){
+    mapCallbacks[key](t);
+    requestFrame();
+    return;
+  }
+  if(!t)return;
+  const credit=document.getElementById('credit');
+  credit.textContent='Planet maps: Solar System Scope (CC BY 4.0) · NASA-derived';
+  credit.classList.add('on');
+  if(key.endsWith('Bump')){
+    const base=key.slice(0,-4);
+    for(const m of MATS[base]){
+      m.bumpMap=t;
+      m.bumpScale={mars:.035,moon:.03,mercury:.015}[base];
+      m.needsUpdate=true;
+    }
+  }else if(key==='ringPat'){
+    for(const m of MATS.ringSat){m.alphaMap=t;m.needsUpdate=true;}
+  }else if(key==='night'){
+    for(const m of EARTH_SHADERS)m.uniforms.nightMap.value=t;
+  }else{
+    const previous=TEX[key];
     TEX[key]=t;
-    for(const m of mats(key)){m.map=t;m.needsUpdate=true;}
-    return t;
-  }
-  async function bump(key,uri,scale){
-    const b=await loadTex(uri,false);
-    if(!b)return;
-    for(const m of mats(key)){m.bumpMap=b;m.bumpScale=scale;m.needsUpdate=true;}
-  }
-  await Promise.all([
-    (async function(){
-      const j=await loadTex(EMB.jupiter,true);
-      if(j){const eh=enhanceJupiter(j);TEX.jupiter=eh.tex;
-        for(const m of mats('jupiter')){m.map=eh.tex;m.needsUpdate=true;}
-        faceGRS(eh.u);}
-    })(),
-    (async function(){
-      const e=await swap('earth',EMB.earth);
-      if(e)for(const em of EARTH_SHADERS)em.uniforms.dayMap.value=e;
-      const n=await loadTex(EMB.night,true,2048);
-      if(n)for(const em of EARTH_SHADERS)em.uniforms.nightMap.value=n;
-      const cl=await loadTex(EMB.clouds,true,2048);
-      if(cl)for(const m of mats('clouds')){
-        m.map=cl;
-        if(m.uniforms)m.uniforms.map.value=cl;
-        else{m.alphaMap=cl;m.opacity=.95;}
-        m.needsUpdate=true;
+    if(key==='sun'){
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      window.__sunStop.body.material.uniforms.map.value=t;
+    }
+    if(key==='earth'){
+      for(const m of EARTH_SHADERS){
+        m.uniforms.dayMap.value=t;
+        // The generated ocean mask only matches the generated continents.
+        m.uniforms.specMap.value=BLACKTEX;
       }
-    })(),
-    swap('venus',EMB.venus),
-    (async function(){
-      const su=await loadTex(EMB.sun,true);
-      if(su){su.wrapS=su.wrapT=THREE.RepeatWrapping;su.needsUpdate=true;
-        TEX.sun=su;
-        for(const m of mats('sun')){m.map=su;m.needsUpdate=true;}
-        if(window.__sunStop&&window.__sunStop.body.material.uniforms)
-          window.__sunStop.body.material.uniforms.map.value=su;}
-    })(),
-    (async function(){await swap('mars',EMB.mars);await bump('mars',EMB.marsBump,.035);})(),
-    (async function(){await swap('moon',EMB.moon);await bump('moon',EMB.moonBump,.03);})(),
-    (async function(){await swap('mercury',EMB.mercury);await bump('mercury',EMB.mercuryBump,.015);})(),
-    swap('saturn',EMB.saturn),
-    swap('uranus',EMB.uranus),
-    swap('neptune',EMB.neptune),
-    (async function(){
-      const rc=await loadTex(EMB.ringSat,true);
-      const rp=await loadTex(EMB.ringPat,false);
-      if(rc)for(const m of mats('ringSat')){m.map=rc;if(rp)m.alphaMap=rp;m.transparent=true;m.needsUpdate=true;}
-    })()
-  ]);
+      TEX.earthSpec.dispose();
+      delete TEX.earthSpec;
+    }
+    for(const m of MATS[key]||[]){
+      m.map=t;
+      if(m.bumpMap===previous)m.bumpMap=t;
+      if(key==='clouds')m.uniforms.map.value=t;
+      if(key==='jupiter')m.onBeforeCompile=enhanceJupiter;
+      m.needsUpdate=true;
+    }
+    if(key==='jupiter')faceGRS(94/256);
+    // All consumers, including the comparison stops and custom shaders,
+    // now point to the new texture. Each key is installed only once.
+    previous.dispose();
+  }
+  requestFrame();
 }
 
 /* ================================================================
@@ -3401,16 +3385,40 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
     f.exponentialRampToValueAtTime(420,t+d);
   },
   setOn:function(v){
-    if(v&&!this.ctx)this.init();
+    if(v&&!this.ctx){
+      try{
+        this.init();
+        this.setStop(TR?TR.to:Math.max(cur,0),.25);
+      }catch(err){
+        const partial=this.ctx;
+        this.ctx=this.master=this.verb=this.lp=this.voices=this.wgain=this.wbp=null;
+        if(partial&&partial.close)Promise.resolve(partial.close()).catch(()=>{});
+        console.warn('Music unavailable',err);
+      }
+    }
     if(!this.ctx){this.on=false;return;}
     this.on=v;
     clearTimeout(this._zz);
-    if(v&&this.ctx.state==='suspended')this.ctx.resume();
+    if(v)this.resume();
     const t=this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(v?.055:0,t,1.2);
     if(!v){const me=this;this._zz=setTimeout(function(){
       if(!me.on&&me.ctx.state==='running')me.ctx.suspend();},6500);}
+  },
+  stopWhoosh:function(){
+    if(!this.wgain)return;
+    const t=this.ctx.currentTime;
+    this.wgain.gain.cancelScheduledValues(t);
+    this.wgain.gain.setTargetAtTime(0,t,.05);
+  },
+  async resume(){
+    if(this.ctx.state!=='suspended')return;
+    try{await this.ctx.resume();}
+    catch(err){
+      console.warn('Music unavailable',err);
+      setMusic(false);
+    }
   },
   arrive:function(i){
     if(!this.ctx||!this.on||!KEYS[i])return;
@@ -3442,6 +3450,7 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
   }
 };
 document.addEventListener('visibilitychange',function(){
+  syncWake();
   if(document.hidden){
     if(LOOK.drag)lookRelease(0,0);
     sw=null;                            /* never leave any gesture stuck across a tab-hide */
@@ -3460,18 +3469,35 @@ document.addEventListener('visibilitychange',function(){
   }
   clearTimeout(audio._hz);
   if(audio.on&&audio.ctx){
-    if(audio.ctx.state==='suspended')audio.ctx.resume();
+    audio.resume();
     const t=audio.ctx.currentTime;
     audio.master.gain.cancelScheduledValues(t);
     audio.master.gain.setTargetAtTime(.055,t,.6);   /* gentle return */
   }
-  if(started)reWake();               /* wake locks release on tab switch */
+  requestFrame();
 });
-/* keep the screen awake through a hands-off tour (fails silently) */
-let wlock=null;
-function reWake(){
+let wakeLock=null, requestingWake=false;
+function needsWake(){
+  return started&&playing&&!document.hidden&&cur>=0&&
+    (cur!==stops.length-1||stopClock<stops[cur].camDur);
+}
+async function syncWake(){
   if(!navigator.wakeLock)return;
-  navigator.wakeLock.request('screen').then(function(l){wlock=l;}).catch(function(){});
+  if(!needsWake()){
+    const old=wakeLock;
+    wakeLock=null;
+    if(old)await Promise.resolve(old.release()).catch(()=>{});
+    return;
+  }
+  if(wakeLock||requestingWake)return;
+  requestingWake=true;
+  try{
+    const lock=await navigator.wakeLock.request('screen');
+    wakeLock=lock;
+    lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null;});
+  }catch(_){} // Optional and often denied in embedded browsers.
+  finally{requestingWake=false;}
+  if(!needsWake()&&wakeLock)syncWake();
 }
 
 /* ================================================================
@@ -3491,11 +3517,13 @@ const factBodyEl=document.getElementById('factBody');
 const factCountEl=document.getElementById('factCount');
 const factPrevBt=document.getElementById('factPrev');
 const factNextBt=document.getElementById('factNext');
+let factTimer;
 function showFact(i){
   const F=stops[cur].facts;if(!F)return;
   factIdx=Math.max(0,Math.min(F.length-1,i));
+  clearTimeout(factTimer);
   factBodyEl.style.opacity=0;
-  setTimeout(function(){
+  factTimer=setTimeout(function(){
     factBodyEl.textContent=F[factIdx];
     factCountEl.textContent=(factIdx+1)+' / '+F.length;
     factBodyEl.style.opacity=1;
@@ -3511,6 +3539,7 @@ function openFacts(){
   factCountEl.textContent='1 / '+stops[cur].facts.length;
   factPrevBt.disabled=true;
   factNextBt.disabled=(stops[cur].facts.length===1);
+  factsEl.inert=false;
   factsEl.classList.add('show');
   btnFacts.classList.add('active');btnFacts.classList.remove('nudge');
   btnFacts.setAttribute('aria-expanded','true');
@@ -3521,6 +3550,10 @@ function openFacts(){
 function closeFacts(restoreFocus){
   if(!factsOpen)return;
   factsOpen=false;
+  clearTimeout(factTimer);
+  factBodyEl.style.opacity=1;
+  restoreFocus=restoreFocus||factsEl.contains(document.activeElement);
+  factsEl.inert=true;
   factsEl.classList.remove('show');
   btnFacts.classList.remove('active');
   btnFacts.setAttribute('aria-expanded','false');
@@ -3532,25 +3565,43 @@ function closeFacts(restoreFocus){
   if(restoreFocus)btnFacts.focus({preventScroll:true});
 }
 function syncFactsBtn(st){
-  btnFacts.classList.toggle('off',!(st&&st.facts));
+  if(!st?.facts&&document.activeElement===btnFacts)btnPlay.focus({preventScroll:true});
+  btnFacts.disabled=!(st&&st.facts);
+  btnFacts.classList.toggle('off',btnFacts.disabled);
 }
 btnFacts.onclick=function(){factsOpen?closeFacts(true):openFacts();};
 document.getElementById('factsClose').onclick=function(){closeFacts(true);};
 factPrevBt.onclick=function(){showFact(factIdx-1);};
 factNextBt.onclick=function(){showFact(factIdx+1);};
 let SPD=1;
-function setSpeed(v){SPD=v;btnSpeed.textContent=v+'×';btnSpeed.classList.toggle('active',v>1);}
+function setSpeed(v){
+  SPD=v;
+  btnSpeed.setAttribute('aria-label','Travel speed '+v+'×');
+  btnSpeed.textContent=v+'×';
+  btnSpeed.classList.toggle('active',v>1);
+}
 btnSpeed.onclick=function(){setSpeed(SPD===1?2:SPD===2?4:1);};
 const SVG_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 5h3.2v14H7.5zM13.3 5h3.2v14h-3.2z"/></svg>';
 const SVG_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6L19 12z"/></svg>';
 function setPlaying(p){playing=p;btnPlay.innerHTML=p?SVG_PAUSE:SVG_PLAY;btnPlay.classList.toggle('active',!p);
-  if(p)lookHome();}    /* pressing play reclaims a gaze held while paused */
+  btnPlay.setAttribute('aria-label',p?'Pause tour':'Play tour');
+  if(p){lookHome();showHint('');}
+  else audio.stopWhoosh();
+  syncWake();
+  requestFrame();
+}
 document.getElementById('btnPrev').onclick=function(){gotoStop(cur-1);};
 document.getElementById('btnNext').onclick=function(){gotoStop(cur+1);};
 btnPlay.onclick=function(){setPlaying(!playing);};
-btnMusic.onclick=function(){audio.setOn(!audio.on);btnMusic.classList.toggle('active',audio.on);};
+function setMusic(want){
+  audio.setOn(want);
+  btnMusic.classList.toggle('active',audio.on);
+  btnMusic.setAttribute('aria-pressed',String(audio.on));
+  if(want&&!audio.on&&started)showHint('Music is unavailable on this device.',4000);
+}
+btnMusic.onclick=()=>setMusic(!audio.on);
 addEventListener('keydown',function(e){
-  if(!splash.classList.contains('off'))return;
+  if(!started||e.altKey||e.ctrlKey||e.metaKey)return;
   if(factsOpen){
     /* while reading, arrows browse facts instead of traveling */
     if(e.key==='ArrowRight'){e.preventDefault();showFact(factIdx+1);return;}
@@ -3559,7 +3610,10 @@ addEventListener('keydown',function(e){
   }
   if(e.key==='ArrowRight')gotoStop(cur+1);
   else if(e.key==='ArrowLeft')gotoStop(cur-1);
-  else if(e.key===' '){e.preventDefault();setPlaying(!playing);}
+  else if(e.key===' '){
+    if(e.target instanceof HTMLButtonElement&&e.target!==btnPlay)return;
+    e.preventDefault();if(!e.repeat)setPlaying(!playing);
+  }
   else if(e.key==='m'||e.key==='M')btnMusic.click();
   else if(e.key==='f'||e.key==='F')btnSpeed.click();
   else if(e.key==='d'||e.key==='D')openFacts();
@@ -3574,7 +3628,7 @@ if(COARSE){
   document.getElementById('hintkeys').textContent='drag the sky to look around · two-finger swipe to travel · tap a world for its name';
   document.querySelector('#splash .keys').textContent='Sit back — the tour plays itself. Drag the sky to look around. Travel with ◂ ▸, the dots, or a two-finger swipe.';
 }
-let started=false;
+let started=false, starting=false;
 let prepP=null;
 async function prepare(){
   const TEXSTEPS=[
@@ -3626,32 +3680,41 @@ async function prepare(){
     dotsEl.appendChild(d);
   }
   indexMaterials();applyBumps();faceGRS(.30);
-  applyEmbedded().then(function(){
-    const c=document.getElementById('credit');
-    c.textContent='Planet maps: Solar System Scope (CC BY 4.0) · NASA-derived';
-    c.classList.add('on');
-    upgradeHD();
-  });
+  queueMaps(0);
   loadmsg.textContent='';
 }
-setTimeout(function(){if(!prepP)prepP=prepare();},60);   /* build while the splash is read */
-
-document.getElementById('begin').onclick=async function(){
-  if(started)return;started=true;
+const begin=document.getElementById('begin');
+function prepareOnce(){
+  if(!prepP)prepP=prepare().then(()=>true).catch(err=>{
+    console.warn('Scene preparation failed',err);
+    loadmsg.textContent='Could not prepare the journey. Reload to try again.';
+    begin.textContent='Reload';
+    begin.onclick=()=>location.reload();
+    setMusic(false);
+    return false;
+  });
+  return prepP;
+}
+setTimeout(prepareOnce,60);
+begin.onclick=async function(){
+  if(started||starting)return;
+  starting=true;
   const wantMusic=document.getElementById('musicChk').checked;
-  audio.init();                               /* user gesture unlocks audio */
-  if(!prepP)prepP=prepare();
-  loadmsg.textContent='Preparing the journey\u2026';
-  await prepP;
+  document.getElementById('musicChk').disabled=true;
+  if(wantMusic)setMusic(true); // unlock within the initiating gesture
+  loadmsg.textContent='Preparing the journey…';
+  if(!(await prepareOnce()))return;
   loadmsg.textContent='';
+  started=true;starting=false;
+  splash.inert=true;
   splash.classList.add('off');
-  setPlaying(!RM);                            /* reduced-motion visitors start paused */
-  if(wantMusic){audio.setOn(true);btnMusic.classList.add('active');}
-  reWake();
-  if(COARSE)setTimeout(hintFade,15000);       /* hint earns its exit */
+  document.getElementById('tour').inert=false;
+  setPlaying(!RM);
   activate(0);
-  requestAnimationFrame(tick);
-  if(RM)setTimeout(function(){showCap({t:'Motion is reduced — press \u25B6 to tour at your own pace',k:'note'});},700);
+  btnPlay.focus({preventScroll:true});
+  if(COARSE)setTimeout(hintFade,15000);
+  if(RM)showHint('Motion is reduced. Press Play to start the tour.');
+  else if(wantMusic&&!audio.on)showHint('Music is unavailable on this device.',4000);
 };
 })();
 </script>
