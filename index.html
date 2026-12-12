@@ -2741,9 +2741,7 @@ function gotoStop(i,instant){
     if(playing)return;
     // A paused flight cannot finish by itself. A jump may even return
     // to the departure stop (cur), so handle it before the no-op guard.
-    cometHide();
     audio.stopWhoosh();
-    TR=null;
   }else if(i===cur&&!instant)return;
   clearCaption();
   /* flown transits only advance while playing — route paused travel
@@ -2754,6 +2752,12 @@ function gotoStop(i,instant){
   faderNote.textContent='';
   fader.classList.add('on');
   setTimeout(function(){
+    // Keep the flight pose until the view is covered, even if a map
+    // loads and requests a redraw during the fade.
+    if(TR){
+      cometHide();
+      TR=null;
+    }
     activate(i);
     setTimeout(function(){fader.classList.remove('on');trans=false;requestFrame();},RM?150:380);
   },instant?60:RM?160:800);
@@ -3022,7 +3026,7 @@ function tick(now){
     else if(!TR&&s.st===stops[cur])s.m.rotation.y=s.base+s.rate*stopClock;
   }
   if(TR){
-    if(playing)TR.t+=jdt;
+    if(playing&&!trans)TR.t+=jdt;
     const tt=Math.min(TR.t/TR.dur,1);
     const ss=tt*tt*tt*(tt*(tt*6-15)+10);
     const eu=ss;   /* zero start/end velocity: orbits carry the glide across handoffs */

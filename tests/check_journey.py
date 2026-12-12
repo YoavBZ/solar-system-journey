@@ -200,7 +200,13 @@ with sync_playwright() as pw:
     jump(2)
     page.evaluate("btnPlay.click();btnNext.click();advance(20);btnPlay.click()")
     check("Comet crossing paused", page.evaluate("__J.st().TR && locks===0"), "")
-    page.evaluate("btnNext.click()")
+    flight_pose_preserved = page.evaluate("""() => {
+      const pausedPosition = __J.camera.position.clone();
+      btnNext.click();
+      advance(1);
+      return __J.st().TR && __J.camera.position.distanceTo(pausedPosition) < 1e-6;
+    }""")
+    check("Paused jump holds the flight pose while fading", flight_pose_preserved, "")
     page.wait_for_function("__J.st().cur===3 && !fader.classList.contains('on')")
     check("Paused Next lands on Saturn", page.evaluate("!__J.st().TR && __J.st().stopClock===0"), "")
     jump(7)
