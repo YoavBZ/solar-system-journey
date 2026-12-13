@@ -15,7 +15,7 @@ Each stop plays out as a slow camera move with film-style captions. Let it run a
 ## Features
 
 - **Fully self-hosted.** The tour starts with procedurally painted worlds. Photographic maps load two at a time for the current stop and the next, with resolution matched to the display. Jumping to another stop prioritizes its maps.
-- **Classical soundtrack.** A piano theme passes to horns and strings near the giants, dances over pizzicato strings among the rocky worlds, and returns in D major at the Sun. Debussy’s *Clair de lune* plays when you reach Earth. Toggle music with the music button or <kbd>m</kbd>.
+- **Classical soundtrack.** A piano theme passes to horns and strings near the giants, deepens into a slow horn call over bowed cellos at Mars, and returns in D major at the Sun. Debussy’s *Clair de lune* plays when you reach Earth. Toggle music with the music button or <kbd>m</kbd>.
 - **Living scenes.** Storm bands on Jupiter, Saturn's rings and spinning moons, a dense asteroid belt, city lights on Earth's night side, solar prominences, a passing comet — plus a false-color science view of the Sun.
 - **A deep sky.** Thousands of layered stars, the Milky Way with its glowing core and dust lanes, colorful galaxies — one seen edge-on, two colliding — and nebulae where stars are born.
 - **Field notes.** Open “Did you know?” to read one fact at a time while the tour waits. Field notes are available at every stop except Planet Sizes and Orbit Map.
@@ -32,7 +32,7 @@ The [audio folder](assets/audio) includes editable MIDI scores for the five orig
 |---|---|
 | Deep Space through Uranus | [The Edge](assets/audio/edge.mp3) · piano, flute and harp in triple time |
 | Saturn through the Asteroid Belt | [The Giants](assets/audio/giants.mp3) · horn theme and string variations |
-| Mars, Venus and Mercury | [Rocky Worlds](assets/audio/rocky.mp3) · a woodwind scherzo |
+| Mars, Venus and Mercury | [Rocky Worlds](assets/audio/rocky.mp3) · horn, low strings and timpani in D minor |
 | Earth and the Moon | [Clair de lune](assets/audio/earth.mp3) · solo piano |
 | The Sun | [Sunrise](assets/audio/sun.mp3) · full ensemble |
 | Planet Sizes through Farewell | [Home](assets/audio/home.mp3) · a quiet reprise |
