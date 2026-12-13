@@ -204,6 +204,9 @@
   #musicRow{margin-top:26px;display:flex;gap:9px;align-items:center;font-size:13.5px;
     letter-spacing:.08em;color:var(--haze)}
   #musicRow input{accent-color:var(--gold);width:15px;height:15px;cursor:pointer}
+  #musicCredits{margin-top:10px;color:var(--haze);font-size:12px;line-height:1.6}
+  #musicCredits summary{cursor:pointer}
+  #musicCredits a{color:var(--gold)}
   #splash .keys{margin-top:34px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
     color:rgba(147,164,182,.5)}
   #loadmsg{margin-top:30px;font-size:13px;font-style:italic;color:var(--haze);min-height:20px;opacity:.85}
@@ -330,7 +333,7 @@
     <button class="rnd" id="btnNext" title="Next stop (right arrow)" aria-label="Next stop"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.6 5H17v14h-2.4zM6.2 5.6v12.8L14.1 12z"/></svg></button>
     <button class="rnd" id="btnFacts" title="Did you know? (d)" aria-label="Did you know? Facts about this stop" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2l1.9 6.9 6.9 1.9-6.9 1.9-1.9 6.9-1.9-6.9L3.2 12l6.9-1.9z"/></svg></button>
     <button class="rnd" id="btnSpeed" title="Travel speed (f)" aria-label="Travel speed 1×">1×</button>
-    <button class="rnd" id="btnMusic" title="Gentle music (m)" aria-label="Gentle music" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.2V6.6l9-1.8v10.1a2.9 2.9 0 1 0 1.2 2.36V3.3L7.8 5.5v9.4A2.9 2.9 0 1 0 9 17.2z"/></svg></button>
+    <button class="rnd" id="btnMusic" title="Classical soundtrack (m)" aria-label="Classical soundtrack" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.2V6.6l9-1.8v10.1a2.9 2.9 0 1 0 1.2 2.36V3.3L7.8 5.5v9.4A2.9 2.9 0 1 0 9 17.2z"/></svg></button>
   </div>
 </div>
 <div id="hintkeys">← → travel · space pause · d did you know · f speed · drag the sky to look around</div>
@@ -357,7 +360,14 @@
   <h1>Journey Through the <em>Solar System</em></h1>
   <div class="sub">Neptune → the Sun &nbsp;·&nbsp; no narration — just space</div>
   <button id="begin">Begin the journey</button>
-  <div id="musicRow"><input type="checkbox" id="musicChk" checked><label for="musicChk">Gentle instrumental music</label></div>
+  <div id="musicRow"><input type="checkbox" id="musicChk" checked><label for="musicChk">Classical soundtrack</label></div>
+  <details id="musicCredits">
+    <summary>Music credits</summary>
+    Original suite with <a href="https://www.schristiancollins.com/generaluser.php">GeneralUser GS</a> by S. Christian Collins<br>
+    and <a href="https://github.com/Tonejs/audio/tree/master/salamander">Salamander Grand Piano</a> by Alexander Holm (sampled and mixed).<br>
+    At Earth, Debussy’s <a href="https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg">Clair de lune</a> performed by Laurens Goedhart (excerpt, level adjusted).<br>
+    Piano samples and Debussy recording under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.
+  </details>
   <div class="keys">Sit back — the tour plays itself. Use ← → or the dots to travel. Drag the sky to look around. Press d for field notes.</div>
   <div id="loadmsg" role="status"></div>
 </div>
@@ -365,6 +375,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="texture-stream.js"></script>
 <script src="framing.js"></script>
+<script src="score.js"></script>
 <script>
 (function(){
 'use strict';
@@ -2490,6 +2501,7 @@ function activate(i){
   cur=i;const st=stops[i];
   closeFacts(false);syncFactsBtn(st);
   audio.setStop(i,1.2);
+  if(audio.on)audio.score.select(i);
   st.group.visible=true;
   queueMaps(i);
   if(st.layout)st.layout(camera.aspect);
@@ -2573,6 +2585,7 @@ function transitTo(j){
     yawA:yA,pitA:pA,tgt:entryL,
     path:tpath};
   audio.whoosh(TR.dur/SPD);
+  if(audio.on&&audio.score.current)audio.score.prepare(j);
   audio.setStop(j,TR.dur*.38);   /* harmony glides to the new key mid-flight */
   if((cur===2&&j===3)||(cur===3&&j===2))cometArm();
   closeFacts(false);
@@ -3275,7 +3288,7 @@ function installMap(key,t){
 /* ================================================================
    5 · GENTLE MUSIC (Web Audio — off until the visitor begins)
 ================================================================ */
-/* per-stop harmony — the score warms as the journey falls sunward:
+/* fallback harmony — the score warms as the journey falls sunward:
    [four drone voice frequencies (0 = voice rests), lowpass cutoff Hz] */
 const KEYS=[
   [[110,164.81,220,0],380],            /* Deep Space — bare A, cold      */
@@ -3309,6 +3322,10 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
     comp.connect(this.ctx.destination);
     this.master=this.ctx.createGain();this.master.gain.value=0;
     this.master.connect(comp);
+    const fallback=this.ctx.createGain();
+    fallback.gain.value=0;
+    fallback.connect(this.master);
+    this.score=new JourneyScore(this.ctx,this.master,fallback);
     /* generated hall: 2.8 s of decaying stereo noise as the impulse */
     this.verb=this.ctx.createConvolver();
     const vlen=Math.floor(2.8*this.ctx.sampleRate);
@@ -3319,9 +3336,9 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
     const vg=this.ctx.createGain();vg.gain.value=.5;
     this.verb.connect(vg);vg.connect(this.master);
     this.lp=this.ctx.createBiquadFilter();this.lp.type='lowpass';this.lp.frequency.value=KEYS[0][1];
-    this.lp.connect(this.master);
+    this.lp.connect(fallback);
     const dsend=this.ctx.createGain();dsend.gain.value=.22;
-    this.lp.connect(dsend);dsend.connect(this.verb);
+    fallback.connect(dsend);dsend.connect(this.verb);
     /* four drone voices spread across the stereo field */
     this.voices=[];
     const PAN=[-.4,.3,-.15,.45],G=[.5,.34,.26,.2];
@@ -3348,11 +3365,11 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
     const ng=this.ctx.createGain();ng.gain.value=.02;
     src.connect(bp);bp.connect(ng);
     const np=this._pan(0);
-    if(np){ng.connect(np);np.connect(this.master);
+    if(np){ng.connect(np);np.connect(fallback);
       const plfo=this.ctx.createOscillator();plfo.frequency.value=.017;
       const plg=this.ctx.createGain();plg.gain.value=.35;
       plfo.connect(plg);plg.connect(np.pan);plfo.start();
-    }else ng.connect(this.master);
+    }else ng.connect(fallback);
     src.start();
     /* second noise tap held silent until a transit whooshes it open */
     const wsrc=this.ctx.createBufferSource();wsrc.buffer=buf;wsrc.loop=true;
@@ -3378,6 +3395,7 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
   whoosh:function(dur){
     if(!this.ctx||!this.on)return;
     const t=this.ctx.currentTime,d=Math.max(1.6,dur||6);
+    this.score.duck(d);
     const g=this.wgain.gain,f=this.wbp.frequency;
     g.cancelScheduledValues(t);f.cancelScheduledValues(t);
     g.setValueAtTime(g.value,t);
@@ -3395,7 +3413,7 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
         this.setStop(TR?TR.to:Math.max(cur,0),.25);
       }catch(err){
         const partial=this.ctx;
-        this.ctx=this.master=this.verb=this.lp=this.voices=this.wgain=this.wbp=null;
+        this.ctx=this.score=this.master=this.verb=this.lp=this.voices=this.wgain=this.wbp=null;
         if(partial&&partial.close)Promise.resolve(partial.close()).catch(()=>{});
         console.warn('Music unavailable',err);
       }
@@ -3404,15 +3422,18 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
     this.on=v;
     clearTimeout(this._zz);
     if(v)this.resume();
+    if(!v)this.score.select(null);
+    else if(cur>=0)this.score.select(cur);
     const t=this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setTargetAtTime(v?.055:0,t,1.2);
+    this.master.gain.setTargetAtTime(v?.055:0,t,.22);
     if(!v){const me=this;this._zz=setTimeout(function(){
       if(!me.on&&me.ctx.state==='running')me.ctx.suspend();},6500);}
   },
   stopWhoosh:function(){
     if(!this.wgain)return;
     const t=this.ctx.currentTime;
+    this.score.duck(0);
     this.wgain.gain.cancelScheduledValues(t);
     this.wgain.gain.setTargetAtTime(0,t,.05);
   },
@@ -3426,21 +3447,23 @@ const audio={ctx:null,on:false,master:null,verb:null,lp:null,voices:null,wgain:n
   },
   arrive:function(i){
     if(!this.ctx||!this.on||!KEYS[i])return;
+    this.score.select(i);
+    if(this.score.current)return;
     const t=this.ctx.currentTime;
     const o=this.ctx.createOscillator();o.type='sine';o.frequency.value=KEYS[i][0][0]*2;
     const g=this.ctx.createGain();
     g.gain.setValueAtTime(0,t);
     g.gain.linearRampToValueAtTime(.3,t+.4);
     g.gain.exponentialRampToValueAtTime(.0001,t+3);
-    o.connect(g);g.connect(this.master);
-    const s=this.ctx.createGain();s.gain.value=.6;g.connect(s);s.connect(this.verb);
+    o.connect(g);g.connect(this.score.fallback);
     o.start(t);o.stop(t+3.1);
   },
   /* a single quiet chord when a looker finds a wonder — stays in the
      stop's key, rides the master (inherits mute and hide fades) */
   shimmer:function(i){
     if(!this.ctx||!this.on||!KEYS[i])return;
-    const t=this.ctx.currentTime,base=(KEYS[i][0][2]||KEYS[i][0][0]*2)*2;
+    const tonic={edge:587.33,giants:523.25,rocky:587.33,earth:554.37,sun:587.33,home:587.33};
+    const t=this.ctx.currentTime,base=tonic[this.score.current?.name]||(KEYS[i][0][2]||KEYS[i][0][0]*2)*2;
     for(const [f,gv] of [[base,.045],[base*1.5,.03]]){
       const o=this.ctx.createOscillator();o.type='sine';o.frequency.value=f;
       const g=this.ctx.createGain();

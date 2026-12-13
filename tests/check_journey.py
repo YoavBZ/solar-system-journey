@@ -239,6 +239,71 @@ with sync_playwright() as pw:
     check("Playback acquires a lock", page.evaluate("locks===1"), "")
     page.evaluate("advance(610)")
     check("Farewell releases the lock", page.evaluate("locks===0 && __J.st().stopClock>=30"), "")
+
+    # Exercise the real decoder and audio clock independently of the camera.
+    page.evaluate("btnPlay.click()")
+    jump(6)
+    page.click("#btnMusic")
+    page.wait_for_function("__J.audio.score.current?.name==='rocky'")
+    page.evaluate("""() => {
+      window.score=__J.audio.score;
+      window.depart=()=>{btnPlay.click();btnNext.click();advance(20);btnPlay.click()};
+      depart();
+    }""")
+    page.evaluate("score.pending.buffer.then(() => true)")
+    check("Pausing on the way to Earth holds the outgoing movement", page.evaluate(
+        "__J.st().TR && score.current.name==='rocky' && score.pending.name==='earth'"), "")
+    page.evaluate("btnPlay.click();advance(180);btnPlay.click()")
+    page.wait_for_function("score.current?.name==='earth'")
+    check("Debussy starts at Earth with the synth silent", page.evaluate(
+        "__J.st().cur===7 && score.fallback.gain.value===0"), "")
+    jump(8)
+    page.wait_for_function("score.current?.name==='rocky'")
+    check("Venus resumes the interrupted movement", page.evaluate(
+        "score.positions.get('rocky')>0 && score.current.source.loop"), "")
+    page.click("#btnMusic")
+    jump(7)
+    check("Muted visits cannot start the Earth cue", page.evaluate(
+        "!score.current && !score.pending"), "")
+
+    jump(0)
+    page.click("#btnMusic")
+    page.wait_for_function("score.current?.name==='edge'")
+    stale = page.evaluate("""async () => {
+      const {current,load}=score;
+      let release;
+      score.load=()=>new Promise(resolve=>release=resolve);
+      const delayed=score.select(3);
+      await score.select(1);
+      release(current.source.buffer);
+      await delayed;
+      score.load=load;
+      return score.current===current && !score.pending;
+    }""")
+    check("Returning before decode discards the stale cue", stale, "")
+
+    fades = page.evaluate("""async () => {
+      const a=score.current;
+      await score.select(3);
+      const b=score.current;
+      await score.select(10);
+      const c=score.current;
+      __J.audio.whoosh(1.6);
+      await new Promise(resolve=>setTimeout(resolve,2100));
+      return [b.name,c.name,a.gain.gain.value,b.gain.gain.value,
+              c.gain.gain.value,score.fallback.gain.value,score.bus.gain.value];
+    }""")
+    check("Successive crossfades retire both earlier sources",
+          fades[:2] == ["giants","sun"] and max(fades[2:4]) < .01 and fades[4] > 1, fades)
+    check("Flight restores only the recorded score", fades[5] == 0 and fades[6] > .95, fades)
+    page.route("**/home.mp3", lambda route: route.fulfill(status=404, body=""))
+    jump(11)
+    page.wait_for_function("score.fallback.gain.value>.5")
+    check("Missing music releases the old movement", page.evaluate("!score.current"), "")
+    page.unroute("**/home.mp3")
+    jump(12)
+    page.wait_for_function("score.current?.name==='home' && score.fallback.gain.value<.01")
+    check("Music recovers on the next stop", page.evaluate("score.current.source.loop"), "")
     page.close()
     browser.close()
 

@@ -1,6 +1,6 @@
 # Journey Through the Solar System
 
-A cinematic WebGL tour from the cold edge of the solar system down to the Sun — fourteen stops, a generative ambient score, and nothing to install. The site needs no build step. It includes Three.js, its fonts and all artwork locally.
+A cinematic WebGL tour from the cold edge of the solar system down to the Sun — fourteen stops, an original classical suite, and nothing to install. The site needs no build step. It includes Three.js, fonts, artwork and music locally.
 
 **[▶ Take the journey](https://yoavbz.github.io/solar-system-journey/)**
 
@@ -15,7 +15,7 @@ Each stop plays out as a slow camera move with film-style captions. Let it run a
 ## Features
 
 - **Fully self-hosted.** The tour starts with procedurally painted worlds. Photographic maps load two at a time for the current stop and the next, with resolution matched to the display. Jumping to another stop prioritizes its maps.
-- **Generative score.** A four-voice Web Audio drone warms as you fall sunward. A filtered-noise whoosh accompanies flights, and a soft tone marks arrival. The tour can run silently if audio is unavailable. Toggle with the music button or <kbd>m</kbd>.
+- **Classical soundtrack.** A piano theme passes to horns and strings near the giants, deepens into a slow horn call over bowed cellos at Mars, and returns in D major at the Sun. Debussy’s *Clair de lune* plays when you reach Earth. Toggle music with the music button or <kbd>m</kbd>.
 - **Living scenes.** Storm bands on Jupiter, Saturn's rings and spinning moons, a dense asteroid belt, city lights on Earth's night side, solar prominences, a passing comet — plus a false-color science view of the Sun.
 - **A deep sky.** Thousands of layered stars, the Milky Way with its glowing core and dust lanes, colorful galaxies — one seen edge-on, two colliding — and nebulae where stars are born.
 - **Field notes.** Open “Did you know?” to read one fact at a time while the tour waits. Field notes are available at every stop except Planet Sizes and Orbit Map.
@@ -23,6 +23,21 @@ Each stop plays out as a slow camera move with film-style captions. Let it run a
 - **A sky worth turning for.** Moons scattered all around your head at every world, tinted galaxies and painted nebulae off in the dark, star clusters, a breathing variable star, shooting stars for patient watchers, a sungrazer comet at the Sun — all of it nameable with a hover or a tap, and the first held look of a session gets a quiet answer.
 - **Made for touch too.** Drag to look, two-finger swipe to travel, tap a world for its name, and a safe-area-aware layout.
 - **Accessible by design.** Keyboard controls cover travel, playback and field notes. With `prefers-reduced-motion`, the tour opens paused and uses shorter fades. On supported devices, the screen stays awake during playback until the farewell camera move ends.
+
+## Soundtrack
+
+The [audio folder](assets/audio) includes editable MIDI scores for the five original movements and stereo MP3s for playback. The music keeps its tempo at every tour speed.
+
+| Stops | Music |
+|---|---|
+| Deep Space through Uranus | [The Edge](assets/audio/edge.mp3) · piano, flute and harp in triple time |
+| Saturn through the Asteroid Belt | [The Giants](assets/audio/giants.mp3) · horn theme and string variations |
+| Mars, Venus and Mercury | [Rocky Worlds](assets/audio/rocky.mp3) · horn, low strings and timpani in D minor |
+| Earth and the Moon | [Clair de lune](assets/audio/earth.mp3) · solo piano |
+| The Sun | [Sunrise](assets/audio/sun.mp3) · full ensemble |
+| Planet Sizes through Farewell | [Home](assets/audio/home.mp3) · a quiet reprise |
+
+Music starts only with your permission. Pausing the camera leaves the music playing. Flights soften the current movement and load the next one in advance. Arrivals and jumps crossfade between movements, and revisits resume from the saved position. A synthesized score takes over if a recording fails, when opening the page via `file://`, or when the browser signals Data Saver.
 
 ## Controls
 
@@ -60,7 +75,7 @@ python -m playwright install chromium
 python tests/check_journey.py
 ```
 
-Set `CHROMIUM` to the path of a local Chromium executable to use it instead. Tests serve the checkout through Playwright request interception. They cover shot composition at 1280×720 and 390×844, keyboard focus, paused navigation, reduced motion, missing maps, audio failures, free-look and wake locks. GitHub Actions runs the suite on pushes and pull requests.
+Set `CHROMIUM` to the path of a local Chromium executable to use it instead. Tests serve the checkout through Playwright request interception. They cover shot composition at 1280×720 and 390×844, keyboard focus, paused navigation, reduced motion, missing maps, audio failures, crossfades, Earth arrival timing, interrupted downloads, free-look and wake locks. GitHub Actions runs the suite on pushes and pull requests.
 
 For a device check, try the following on a phone with WebGL enabled.
 
@@ -73,3 +88,8 @@ For a device check, try the following on a phone with WebGL enabled.
 ## Credits
 
 Planet and moon maps by [Solar System Scope](https://www.solarsystemscope.com/textures/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), based on NASA imagery. Space Station render by [NASA](https://commons.wikimedia.org/wiki/File:ISS_spacecraft_model_1.png) (public domain). Rendered with [three.js](https://threejs.org/) r128.
+
+
+The five original movements use [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins and [Salamander Grand Piano V2](https://github.com/Tonejs/audio/tree/master/salamander) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). Piano samples were pitched, shaped and mixed with the orchestral parts.
+
+Claude Debussy’s *Clair de lune* is in the public domain. Earth uses an excerpt of [Laurens Goedhart’s 2011 performance](https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg) ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), trimmed, faded, level-adjusted and encoded as MP3.
